@@ -24,9 +24,30 @@ PIECES = {
     "J": [UP, LEFT]
 }
 
-def get_initial_candidates(i, j, grid):
+def follow_circuit(i, j, dy, dx):
+    i, j = i + dy, j + dx
+    length = 0
+    while grid[i][j] != ".":
+        for y, x in PIECES[grid[i][j]]:
+            is_backwards = (-y, -x) == (dy, dx)
+            if not is_backwards:
+                break
+        dy, dx = y, x
+        i, j = i + dy, j + dx
+        length += 1
+    return (i, j), length
+
+def closes_loop_early(i, j, candidate, free_cells):
+    first, second = PIECES[candidate]
+    for (y1, x1), (y2, x2) in [(first, second), (second, first)]:
+        end, length = follow_circuit(i, j, y1, x1)
+        if end == (i + y2, j + x2) and length + 2 < free_cells:
+            return True
+    return False
+
+def get_initial_candidates(i, j, grid, free_cells):
     if grid[i][j] != ".":
-        return {}
+        return set()
     
     connect_to_above = set(["L", "J", ".", "|"])
     connect_to_below = set(["F", "7", ".", "|"])
@@ -46,33 +67,37 @@ def get_initial_candidates(i, j, grid):
 
     if j == len(grid[i]) - 1 or grid[i][j + 1] not in connect_to_right:
         candidates -= connect_to_left
+
+    if i > 0 and grid[i - 1][j] in {"F", "7", "|"}:
+        candidates -= {"F", "7", "-"}
+
+    if i < len(grid) - 1 and grid[i + 1][j] in {"L", "J", "|"}:
+        candidates -= {"L", "J", "-"}
+
+    if j > 0 and grid[i][j - 1] in {"F", "L", "-"}:
+        candidates -= {"F", "L", "|"}
+    if j < len(grid[i]) - 1 and grid[i][j + 1] in {"J", "7", "-"}:
+        candidates -= {"J", "7", "|"}
+
+    if len(candidates) == 1:
+        return candidates
+    if free_cells is not None:
+        for candidate in list(candidates):
+            if closes_loop_early(i, j, candidate, free_cells):
+                candidates.remove(candidate)
+    return candidates
     return candidates
 
-def exists_singular_candidate(i, j, grid, candidates):
-    if len(candidates) == 1:
-        return {"singular_candidate": True, "candidate": candidates.pop()}
-
-    for candidate in candidates:
-        directions = PIECES[candidate]
-        y1, x1 = directions[0]
-        y2, x2 = directions[1]
-        if grid[i + y1][j + x1] in PIECES and grid[i + y2][j + x2] in PIECES:
-            return {"singular_candidate": True, "candidate": candidate}
-
-    return {"singular_candidate": False}
-
-def place_traces(grid):
+def place_traces(grid, free_cells=None):
     placed_traces = 0
 
     for i in range(len(grid)):
         for j in range(len(grid[i])):
 
-            candidates = get_initial_candidates(i, j, grid)
-            final_candidate = exists_singular_candidate(i, j, grid, candidates)
-
-            if final_candidate["singular_candidate"]:
+            candidates = get_initial_candidates(i, j, grid, free_cells)
+            if len(candidates) == 1:
+                grid[i][j] = candidates.pop()
                 placed_traces += 1
-                grid[i][j] = final_candidate["candidate"]
     return placed_traces
 
 def grid_to_microseconds(grid):
@@ -85,36 +110,6 @@ def grid_to_microseconds(grid):
     return microseconds
                 
 
-def find_closed_loop(i, j, obstructions):
-    if len(visited) == len(grid) * len(grid[0]) - obstructions:
-        return True
-    if (i, j) in visited:
-        return False
-    candidates = []
-    if grid[i][j] != ".":
-        candidates = [grid[i][j]]
-    else:
-        candidates = sorted(get_initial_candidates(i, j, grid))        
-        final_candidates = exists_singular_candidate(i, j, grid, candidates)
-
-        if final_candidates["singular_candidate"]:
-            candidates = [final_candidates["candidate"]]
-
-    for candidate in candidates:
-
-        temp = grid[i][j]
-        grid[i][j] = candidate
-        visited.add((i, j))
-        #print(i, j, candidate, candidates, grid[i], len(visited))
-
-        directions = PIECES[candidate]
-
-        for y, x in directions:
-            if find_closed_loop(i + y, j + x, obstructions):
-                return True        
-        grid[i][j] = temp
-        visited.remove((i, j))
-    return False
         
 def get_obstructions(grid):
     count = 0
@@ -126,15 +121,12 @@ def get_obstructions(grid):
     return count
 
 while True:
-    break
     placed_traces = place_traces(grid)
     if placed_traces == 0:
         break
 print("part 1", grid_to_microseconds(grid))
 
-visited = set()
-obstructions = get_obstructions(grid)
-#result = find_closed_loop(0, 0, obstructions)
-#print(grid)
-#print("part 2", grid_to_microseconds(grid))
-print(get_initial_candidates(1, 1, [[".", "|", "."], ["-", ".", "."], [".", ".", "."]]))
+free_cells = len(grid) * len(grid[0]) - get_obstructions(grid)
+while place_traces(grid, free_cells) > 0:
+    pass
+print("part 2", grid_to_microseconds(grid))
