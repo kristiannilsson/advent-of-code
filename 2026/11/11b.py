@@ -1,11 +1,15 @@
-import copy
-
-
 with open("11.txt") as f:
     lines = f.read().splitlines()
 
 acc = 2026
 possibilities = [{acc}]
+
+def parse_line(line):
+    parts = line.split()
+    operator = parts[3]
+    number = int(parts[4]) if operator == "+" else int(parts[2])
+    conditional = (parts[7], int(parts[8])) if len(parts) > 5 else None
+    return operator, number, conditional
 
 def handle_line(acc, candidates, numbers, operator, conditional):
     new_candidates = set()
@@ -35,14 +39,9 @@ def handle_line(acc, candidates, numbers, operator, conditional):
     return new_candidates
 
 for i, line in enumerate(lines[::-1]):
-    sections = line.split()
-    operator = sections[3]
-    numbers = (sections[2], sections[4])
-    conditional = None
-    if len(sections) > 4:
-        conditional = tuple(sections[6:9])
-    new_candidates = handle_line(acc, possibilities[-1], numbers, operator, conditional)
-    print(i, len(new_candidates))
+    operator, number, conditional = parse_line(line)
+    new_candidates = handle_line(acc, possibilities[-1], number, operator, conditional)
+    print(i, len(new_candidates), len(possibilities[-1]), len(new_candidates) / len(possibilities[-1]))
     possibilities.append(new_candidates)
 
 print(len(possibilities[-1]), possibilities[-1])
